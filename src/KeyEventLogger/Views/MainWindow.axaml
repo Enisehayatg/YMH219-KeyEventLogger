@@ -1,14 +1,215 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="clr-namespace:KeyEventLogger.Models"
         x:Class="KeyEventLogger.Views.MainWindow"
         Title="Key Event Logger (Eğitsel)"
-        Width="800"
-        Height="520"
-        MinWidth="600"
-        MinHeight="400">
-  <Grid Margin="16">
-    <TextBlock Text="Key Event Logger — Proje İskeleti"
-               HorizontalAlignment="Center"
-               VerticalAlignment="Center" />
+        Width="920"
+        Height="620"
+        MinWidth="720"
+        MinHeight="480"
+        Focusable="True"
+        WindowStartupLocation="CenterScreen">
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="16" RowSpacing="12">
+
+    <!-- Üst Kontrol Çubuğu ve Kayıt Durum Göstergesi -->
+    <Border Grid.Row="0"
+            Padding="12"
+            CornerRadius="8"
+            BorderThickness="1"
+            BorderBrush="#33888888"
+            Background="#0F888888">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="StartButton"
+                  Content="Başlat"
+                  Click="OnStartClick"
+                  Margin="0,0,8,0"
+                  Padding="14,8"
+                  FontWeight="SemiBold" />
+          <Button x:Name="StopButton"
+                  Content="Durdur"
+                  Click="OnStopClick"
+                  Margin="0,0,8,0"
+                  Padding="14,8"
+                  FontWeight="SemiBold" />
+          <Button x:Name="ClearButton"
+                  Content="Temizle"
+                  Click="OnClearClick"
+                  Margin="0,0,8,0"
+                  Padding="14,8" />
+          <Button x:Name="SaveButton"
+                  Content="Kaydet (.txt)"
+                  Click="OnSaveClick"
+                  Margin="0,0,14,0"
+                  Padding="14,8"
+                  FontWeight="SemiBold" />
+          <CheckBox x:Name="IncludeKeyUpCheckBox"
+                    Content="KeyUp olaylarını göster"
+                    IsChecked="True"
+                    IsCheckedChanged="OnIncludeKeyUpChanged"
+                    VerticalAlignment="Center" />
+        </WrapPanel>
+
+        <!-- Renkli Kayıt Durumu Göstergesi -->
+        <Border x:Name="StatusBadge"
+                Grid.Column="1"
+                Padding="12,6"
+                CornerRadius="16"
+                BorderThickness="1"
+                VerticalAlignment="Center"
+                Background="#22D92D20"
+                BorderBrush="#88D92D20">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Ellipse x:Name="StatusDot"
+                     Width="10"
+                     Height="10"
+                     Fill="#D92D20" />
+            <TextBlock x:Name="StatusText"
+                       Text="Durduruldu"
+                       FontWeight="Bold"
+                       Foreground="#D92D20"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- Güvenlik ve Odak Bilgilendirme Şeridi -->
+    <Border Grid.Row="1"
+            Padding="10,8"
+            CornerRadius="6"
+            BorderThickness="1"
+            BorderBrush="#332E90FA"
+            Background="#142E90FA">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock Text="Güvenlik Kapsamı: Global hook kullanılmaz. Tuşlar yalnızca bu pencere aktifken (odaktayken) KeyDown / KeyUp olaylarıyla yakalanır."
+                   TextWrapping="Wrap"
+                   FontSize="12"
+                   VerticalAlignment="Center" />
+        <TextBlock x:Name="FocusStateText"
+                   Grid.Column="1"
+                   Text="Pencere Odakta"
+                   FontSize="12"
+                   FontWeight="SemiBold"
+                   VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <!-- İstatistik Özeti Paneli -->
+    <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="12">
+      <Border Grid.Column="0"
+              Padding="12"
+              CornerRadius="8"
+              BorderThickness="1"
+              BorderBrush="#33888888"
+              Background="#0A888888">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Toplam Basılan Tuş (KeyDown)"
+                     FontSize="12"
+                     Opacity="0.75" />
+          <TextBlock x:Name="TotalKeyPressText"
+                     Text="0"
+                     FontSize="22"
+                     FontWeight="Bold" />
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="1"
+              Padding="12"
+              CornerRadius="8"
+              BorderThickness="1"
+              BorderBrush="#33888888"
+              Background="#0A888888">
+        <StackPanel Spacing="4">
+          <TextBlock Text="En Sık Kullanılan Tuş"
+                     FontSize="12"
+                     Opacity="0.75" />
+          <TextBlock x:Name="MostFrequentKeyText"
+                     Text="-"
+                     FontSize="22"
+                     FontWeight="Bold" />
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="2"
+              Padding="12"
+              CornerRadius="8"
+              BorderThickness="1"
+              BorderBrush="#33888888"
+              Background="#0A888888">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Toplam Log Kaydı"
+                     FontSize="12"
+                     Opacity="0.75" />
+          <TextBlock x:Name="TotalEventCountText"
+                     Text="0"
+                     FontSize="22"
+                     FontWeight="Bold" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Canlı Log Listesi -->
+    <Border Grid.Row="3"
+            CornerRadius="8"
+            BorderThickness="1"
+            BorderBrush="#33888888">
+      <Grid RowDefinitions="Auto,*">
+        <!-- Tablo Başlık Satırı -->
+        <Border Grid.Row="0"
+                Padding="12,8"
+                Background="#14888888"
+                BorderThickness="0,0,0,1"
+                BorderBrush="#33888888">
+          <Grid ColumnDefinitions="210,110,1*,180">
+            <TextBlock Grid.Column="0" Text="Tarih / Saat" FontWeight="SemiBold" FontSize="12" />
+            <TextBlock Grid.Column="1" Text="Olay Türü" FontWeight="SemiBold" FontSize="12" />
+            <TextBlock Grid.Column="2" Text="Tuş Adı" FontWeight="SemiBold" FontSize="12" />
+            <TextBlock Grid.Column="3" Text="Niteleyiciler" FontWeight="SemiBold" FontSize="12" />
+          </Grid>
+        </Border>
+
+        <ListBox x:Name="LogListBox"
+                 Grid.Row="1"
+                 Background="Transparent"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="models:KeyLogEntry">
+              <Grid ColumnDefinitions="210,110,1*,180" Margin="4,2">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding FormattedTimestamp}"
+                           FontFamily="Menlo,Consolas,monospace"
+                           FontSize="12"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding EventType}"
+                           FontWeight="SemiBold"
+                           FontSize="12"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding KeyName}"
+                           FontWeight="SemiBold"
+                           FontSize="13"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3"
+                           Text="{Binding ModifiersText}"
+                           FontSize="12"
+                           Opacity="0.85"
+                           VerticalAlignment="Center" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
+
+    <!-- Alt Durum / Bilgilendirme Çubuğu -->
+    <TextBlock x:Name="FooterMessageText"
+               Grid.Row="4"
+               Text="Hazır. Tuş girişlerini yakalamak için 'Başlat' butonuna basın."
+               FontSize="12"
+               Opacity="0.85" />
+
   </Grid>
 </Window>
